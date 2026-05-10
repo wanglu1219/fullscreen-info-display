@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>全屏信息展示程序</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="video-container" class="container active">
+    <video id="video-player" autoplay loop muted playsinline></video>
+    <div class="error-overlay" id="video-error" style="display: none;">
+      <div class="error-content">
+        <h2>⚠️ 视频文件缺失</h2>
+        <p>未找到视频文件: <span id="missing-video-path"></span></p>
+      </div>
+    </div>
+    <button id="visit-website-btn" class="visit-button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="2" y1="12" x2="22" y2="12"></line>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+      </svg>
+      访问网站
+    </button>
+  </div>
+
+  <div id="web-container" class="container">
+    <webview id="web-view" src="" allowpopups></webview>
+    <div class="error-overlay" id="web-error" style="display: none;">
+      <div class="error-content">
+        <h2>🌐 网络连接异常</h2>
+        <p>无法访问指定网页，请检查网络连接</p>
+        <button onclick="window.location.reload()" class="retry-button">重试</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

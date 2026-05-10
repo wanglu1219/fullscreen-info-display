@@ -1,0 +1,148 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: '创建正式版本发布'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+jobs:
+  build-macos:
+    name: 🍎 Build for macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: 📦 Install dependencies
+        run: |
+          echo "🔨 开始安装依赖..."
+          npm install
+          echo "✅ 依赖安装完成"
+
+      - name: 🍎 Build macOS app (DMG + ZIP)
+        id: build
+        run: |
+          echo "🚀 开始构建 macOS 应用..."
+          npm run build:mac
+          echo "✅ macOS 应用构建成功"
+          
+          ls -lh dist/*.dmg dist/*.zip 2>/dev/null || echo "⚠️ 未找到构建产物"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: 📊 Show build artifacts
+        if: always()
+        run: |
+          echo "📁 构建产物列表:"
+          ls -lhR dist/ 2>/dev/null | head -20
+
+      - name: 📤 Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fullscreen-info-display-macOS-${{ github.sha }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: 🏷️ Create Release (Manual Trigger)
+        if: github.event_name == 'workflow_dispatch' && inputs.create_release == 'true'
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ github.run_number }}
+          name: "全屏信息展示程序 v1.0.${{ github.run_number }} (macOS)"
+          body: |
+            ## 🍎 全屏信息展示程序 - macOS 版本
+            
+            ### 📦 下载文件：
+            - **DMG 安装包**：推荐用于分发和安装
+            - **ZIP 压缩包**：备用格式，可直接解压使用
+            
+            ### ✨ 功能特性：
+            - ✅ 全屏视频播放（自动循环）
+            - ✅ 内置网页浏览器
+            - ✅ 智能模式切换（5秒无操作自动返回视频）
+            - ✅ 视频进度自动保存与恢复
+            - ✅ 系统托盘支持
+            - ✅ ESC键控制（退出全屏/关闭程序）
+            
+            ### 💻 系统要求：
+            - macOS 10.13 (High Sierra) 或更高版本
+            
+            ### 📝 安装说明：
+            1. 下载 `.dmg` 文件
+            2. 双击打开磁盘映像
+            3. 将应用拖动到 Applications 文件夹
+            4. 从启动台打开应用
+            
+            ### ⚠️ 首次运行提示：
+            由于应用未经过 Apple 公证，首次运行可能看到安全提示。
+            
+            **解决方法：**
+            - 系统偏好设置 → 安全性与隐私 → 通用
+            - 点击"仍要打开"按钮
+            - 或右键点击应用 → 选择"打开"
+            
+            ---
+            *构建时间：${{ github.event.head_commit.timestamp }}*
+            *构建版本：v1.0.${{ github.run_number }}*
+          draft: false
+          prerelease: false
+          files: |
+            dist/*.dmg
+            dist/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🏷️ Create Release (Tag Push)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.dmg
+            dist/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: ✅ Build Summary
+        if: always()
+        run: |
+          echo "## 🍎 macOS 构建结果" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.build.outcome }}" == "success" ]; then
+            echo "✅ **构建状态**: 成功" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ **构建状态**: 失败" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📦 构建产物:" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          ls -lh dist/*.dmg dist/*.zip 2>/dev/null || echo "无产物" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
